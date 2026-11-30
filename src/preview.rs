@@ -1,9 +1,27 @@
 use crate::diff::{SYNTAX, theme};
 use dioxus::prelude::*;
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd, html};
-use std::{fmt::Write, time::Duration};
+use std::fmt::Write;
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Duration;
 use syntect::easy::HighlightLines;
 
+#[component]
+pub fn Description(description: String, dark: bool) -> Element {
+    let markup = use_memo(use_reactive!(|(description, dark)| render(
+        &description,
+        dark
+    )));
+    rsx! {
+        section {class:"pr-description",
+            h2 {"PR description"}
+            if markup.read().is_empty() {p {"No description provided."}}
+            else {div {dangerous_inner_html:markup()}}
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 #[component]
 pub fn Editor(
     label: String,
@@ -29,6 +47,7 @@ pub fn Editor(
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[component]
 fn Preview(body: Signal<String>, dark: bool) -> Element {
     // A new edit cancels the previous timer. Only take a snapshot when typing
@@ -56,7 +75,7 @@ fn Preview(body: Signal<String>, dark: bool) -> Element {
 fn render(source: &str, dark: bool) -> String {
     let mut parser = Parser::new_ext(
         source,
-        Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES,
+        Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TABLES | Options::ENABLE_TASKLISTS,
     );
     let mut events = Vec::new();
     while let Some(event) = parser.next() {

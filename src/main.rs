@@ -13,7 +13,6 @@ mod inbox;
 mod platform;
 #[cfg(feature = "desktop")]
 mod pr_source;
-#[cfg(not(target_arch = "wasm32"))]
 mod preview;
 mod updates;
 use dioxus::prelude::*;
@@ -225,7 +224,7 @@ fn App() -> Element {
             // Keep the reader mounted while visiting the inbox so navigation
             // and in-progress review input aren't reset by the trip home.
             div {key:"{revision}",hidden:!show_reader() || pending.read().is_some(),
-                Reader {route:route(),pr:snapshot.key.clone(),head:snapshot.head().to_owned(), files:snapshot.files.clone(),initial:review.clone(),dark:matches!(theme.read().as_str(),"dark"|"dusk")}
+                Reader {route:route(),pr:snapshot.key.clone(),title:snapshot.title().to_owned(),head:snapshot.head().to_owned(),description:snapshot.description().to_owned(), files:snapshot.files.clone(),initial:review.clone(),dark:matches!(theme.read().as_str(),"dark"|"dusk")}
             }
         }
         if let Some(key)=pending(){
@@ -331,7 +330,9 @@ fn Appearance(mut theme: Signal<String>, mut error: Signal<String>) -> Element {
 #[component]
 fn Reader(
     pr: String,
+    title: String,
     head: String,
+    description: String,
     files: Rc<Vec<File>>,
     initial: Review,
     dark: bool,
@@ -566,7 +567,8 @@ fn Reader(
                 if let Some(p)=dest{e.prevent_default();navigate.call(p)}
             },
             aside {onkeydown:keep_native_space,
-                small {"PULL REQUEST"} h3 {"{pr}"} p {"{files.len()} changed files"}
+                small {"PULL REQUEST"} h3 {"{title}"} p {"{pr} · {files.len()} changed files"}
+                button {onclick:move |_|{active.set(None);current_stop.set(None);guided_line.set(None);focus_reader();},"PR description"}
                 input {id:"file-search",r#type:"search",aria_label:"Search files",placeholder:"Search files by path  /",value:"{query}",
                     oninput:move |e|{query.set(e.value());search_limit.set(FILE_BATCH)},
                     onkeydown:move |e:KeyboardEvent|{
@@ -692,7 +694,7 @@ fn Reader(
                                 diff::Diff {key:"{f.filename}",path:f.filename.clone(),patch:patch.clone(),dark,oncomment:move |a|anchor.set(Some(a)),anchor:anchor(),guided:guided_line().map(|(_,r,n)|(r,n))}
                             })}
                         } else {p {"GitHub supplied no text patch for this file. Open the GitHub diff for details."}}
-                    }else{div {class:"empty",span {class:"diff-icon",aria_hidden:"true","±"} small {"DIFF VIEWER"} h2 {"Choose a file to begin"} p {"Expand a group and select a file to read its changes."}}}
+                    }else{preview::Description {description:description.clone(),dark}}
                 }
                 {draft_tray(pr.clone(),head.clone(),anchor,dark)}
                 if reading_source() { {source_pane(reading_source,dark,&head)} }

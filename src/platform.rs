@@ -38,9 +38,18 @@ struct Ref {
 }
 #[derive(Clone, Deserialize, PartialEq)]
 struct Meta {
+    title: String,
+    body: Option<String>,
     head: Ref,
     base: Ref,
     changed_files: usize,
+}
+impl Meta {
+    fn same_diff(&self, other: &Self) -> bool {
+        self.head == other.head
+            && self.base == other.base
+            && self.changed_files == other.changed_files
+    }
 }
 #[cfg(feature = "desktop")]
 pub(crate) async fn verify_head(key: &str, expected: &str) -> Result<(), String> {
@@ -58,6 +67,13 @@ pub struct Snapshot {
     pub files: Rc<Vec<File>>,
 }
 impl Snapshot {
+    pub fn title(&self) -> &str {
+        &self.meta.title
+    }
+
+    pub fn description(&self) -> &str {
+        self.meta.body.as_deref().unwrap_or_default().trim()
+    }
     pub fn head(&self) -> &str {
         &self.meta.head.sha
     }
@@ -72,9 +88,9 @@ pub async fn fetch(
     let meta = parse(&request(&api).await?)?;
     if let Some(previous) = cached
         && previous.key == key
-        && previous.meta == meta
+        && previous.meta.same_diff(&meta)
     {
-        return Ok(previous);
+        return Ok(Snapshot { meta, ..previous });
     }
     if meta.changed_files > 3000 {
         return Err("GitHub's files API is limited to 3,000 files per PR.".into());
@@ -100,12 +116,13 @@ pub async fn fetch(
     // Start the verification request before doing local preparation. No
     // unverified snapshot is exposed to the reader or saved to disk.
     let (verified, ()) = futures_util::join!(request(&api), prepare(&files));
-    if files.len() != meta.changed_files || parse(&verified?)? != meta {
+    let verified = parse(&verified?)?;
+    if files.len() != meta.changed_files || !verified.same_diff(&meta) {
         return Err("The PR changed while loading. Try refreshing.".into());
     }
     Ok(Snapshot {
         key: key.into(),
-        meta,
+        meta: verified,
         files: Rc::new(files),
     })
 }

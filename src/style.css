@@ -86,6 +86,10 @@ aside { padding: 1.35rem; overflow: auto; }
 }
 .file-heading { padding: .85rem var(--reader-gutter) 0; }
 .diff-scroll { overflow: auto; padding: .35rem var(--reader-gutter) 1rem; }
+.pr-description { max-width: 78ch; overflow-wrap: anywhere; }
+.pr-description pre { overflow-x: auto; }
+.pr-description table { border-collapse: collapse; }
+.pr-description :is(th, td) { border: 1px solid var(--line); padding: .35rem .65rem; }
 .diff-scroll > pre { margin-top: 0; }
 .definition-onboarding > summary { list-style: none; white-space: nowrap; padding: .44rem .65rem; border: 1px solid #536c72; border-radius: .5rem; }
 .definition-onboarding summary { cursor: pointer; }

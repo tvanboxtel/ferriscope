@@ -4,12 +4,12 @@
 
 ## TL;DR — install and open a PR
 
-**No Rust or source checkout needed.** Pick your [v0.3.2 download](https://github.com/tvanboxtel/ferriscope/releases/tag/v0.3.2):
+**No Rust or source checkout needed.** Pick your [v0.3.3 download](https://github.com/tvanboxtel/ferriscope/releases/tag/v0.3.3):
 
 | Your computer | Download | Install |
 | --- | --- | --- |
-| **Mac with Apple Silicon** (M-series) | [Ferriscope for Mac (.zip)](https://github.com/tvanboxtel/ferriscope/releases/download/v0.3.2/Ferriscope-macOS-arm64.zip) | Unzip, drag **Ferriscope.app** into **Applications**, then open it. |
-| **Linux x86-64** | [Ferriscope for Linux (.tar.gz)](https://github.com/tvanboxtel/ferriscope/releases/download/v0.3.2/ferriscope-0.3.2-linux-x86_64.tar.gz) | Check the runtime requirements below, extract, and run `sh install.sh` inside the extracted folder. Then open **Ferriscope** from the applications menu. |
+| **Mac with Apple Silicon** (M-series) | [Ferriscope for Mac (.zip)](https://github.com/tvanboxtel/ferriscope/releases/download/v0.3.3/Ferriscope-macOS-arm64.zip) | Unzip, drag **Ferriscope.app** into **Applications**, then open it. |
+| **Linux x86-64** | [Ferriscope for Linux (.tar.gz)](https://github.com/tvanboxtel/ferriscope/releases/download/v0.3.3/ferriscope-0.3.3-linux-x86_64.tar.gz) | Check the runtime requirements below, extract, and run `sh install.sh` inside the extracted folder. Then open **Ferriscope** from the applications menu. |
 
 **First launch:** Ferriscope uses your [GitHub CLI](https://cli.github.com/) login. If you haven’t signed in, run `gh auth login --hostname github.com` in a terminal. Pick a PR from **Your PRs** or paste a PR URL and click **Open / refresh**. Press **J** to start reading.
 
@@ -28,9 +28,9 @@ The archive needs compatible GTK 3 and WebKitGTK 4.1 runtime libraries. It inclu
 Run from any directory:
 
 ```sh
-curl -fLO https://github.com/tvanboxtel/ferriscope/releases/download/v0.3.2/ferriscope-0.3.2-linux-x86_64.tar.gz &&
-tar -xzf ferriscope-0.3.2-linux-x86_64.tar.gz &&
-sh ferriscope-0.3.2-linux-x86_64/install.sh
+curl -fLO https://github.com/tvanboxtel/ferriscope/releases/download/v0.3.3/ferriscope-0.3.3-linux-x86_64.tar.gz &&
+tar -xzf ferriscope-0.3.3-linux-x86_64.tar.gz &&
+sh ferriscope-0.3.3-linux-x86_64/install.sh
 ```
 
 The installer registers the launcher and icon and places the executable at `~/.local/bin/ferriscope` without `sudo`. To update, close the app and install a compatible [release](https://github.com/tvanboxtel/ferriscope/releases/latest) the same way; saved reviews stay on disk. [Uninstall instructions](packaging/linux/INSTALL.txt).
@@ -39,7 +39,7 @@ The installer registers the launcher and icon and places the executable at `~/.l
 
 ## Your first review
 
-**Guided review (desktop):** Open a PR, choose **Follow the data flow** or **Custom walkthrough**, and inspect **Preview prompt**. Only **Generate walkthrough** starts the agent. It receives a temporary bundle containing a changed-file manifest and the available GitHub patches. For unchanged callers or tests, select **Include full PR source** to download a temporary snapshot pinned to the PR commit. Large repositories take longer. No local checkout is needed.
+**Guided review (desktop):** Open a PR and choose **Follow the data flow**, **Bug hunter**, or **Custom walkthrough**. Bug hunter looks for regressions and points to diff lines that explain when and how behavior could go wrong. Inspect **Preview prompt** before starting; only **Generate walkthrough** starts the agent. It receives a temporary bundle containing a changed-file manifest and the available GitHub patches. For unchanged callers or tests, select **Include full PR source** to download a temporary snapshot pinned to the PR commit. Large repositories take longer. No local checkout is needed.
 
 Choose the agent once in **Ferriscope settings → Guided review agent**:
 

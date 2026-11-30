@@ -39,6 +39,7 @@ fn main() {
 enum ReviewMode {
     Raw,
     Flow,
+    BugHunter,
     Custom,
 }
 
@@ -224,7 +225,7 @@ fn App() -> Element {
             // Keep the reader mounted while visiting the inbox so navigation
             // and in-progress review input aren't reset by the trip home.
             div {key:"{revision}",hidden:!show_reader() || pending.read().is_some(),
-                Reader {route:route(),pr:snapshot.key.clone(),title:snapshot.title().to_owned(),head:snapshot.head().to_owned(),description:snapshot.description().to_owned(), files:snapshot.files.clone(),initial:review.clone(),dark:matches!(theme.read().as_str(),"dark"|"dusk")}
+                Reader {findings:mode()==ReviewMode::BugHunter,route:route(),pr:snapshot.key.clone(),title:snapshot.title().to_owned(),head:snapshot.head().to_owned(),description:snapshot.description().to_owned(), files:snapshot.files.clone(),initial:review.clone(),dark:matches!(theme.read().as_str(),"dark"|"dusk")}
             }
         }
         if let Some(key)=pending(){
@@ -232,7 +233,7 @@ fn App() -> Element {
                 if let Some(choice)=preparing() {
                     {ready.read().as_ref().map(|s|{
                         #[cfg(feature="desktop")]
-                        {rsx!{guided::Prepare {key:"{key}",pr:key.clone(),head:s.head().to_owned(),files:s.files.clone(),custom:choice==ReviewMode::Custom,
+                        {rsx!{guided::Prepare {key:"{key}",pr:key.clone(),head:s.head().to_owned(),files:s.files.clone(),mode:choice,
                             finished:move |stops|{let snapshot=ready.peek().clone();if let Some(snapshot)=snapshot {enter.call((snapshot,choice,Some(stops)));}}
                         }}}
                         #[cfg(not(feature="desktop"))]
@@ -246,6 +247,7 @@ fn App() -> Element {
                     for (choice,title,description) in [
                         (ReviewMode::Raw,"Raw review","Read and organize the diff yourself."),
                         (ReviewMode::Flow,"Follow the data flow","Walk through a behavior across the diff."),
+                        (ReviewMode::BugHunter,"Bug hunter","Look for correctness regressions in the changed behavior."),
                         (ReviewMode::Custom,"Custom walkthrough","Guide the walkthrough with your own question."),
                     ]{
                         button {disabled:requested.read().is_some() || !choice.available(guided_available),onclick:{let key=key.clone();move |_|{
@@ -337,6 +339,7 @@ fn Reader(
     initial: Review,
     dark: bool,
     route: Option<Route>,
+    findings: bool,
 ) -> Element {
     #[cfg(feature = "desktop")]
     definition::use_session(
@@ -513,14 +516,14 @@ fn Reader(
             });
             let current = current_stop();
             let navigate = use_callback(move |n| {
-                if current.is_some() {
+                if current.is_some() || findings {
                     visit.call(n)
                 } else {
                     at_position.call(n)
                 }
             });
             if let Some(r) = route.as_ref() {
-                let group = rsx! {guided::Group {route:r.clone(),current,visit}};
+                let group = rsx! {guided::Group {route:r.clone(),current,visit,findings}};
                 if let Some(i) = current {
                     let prev = (0..i).rev().find(|&n| r[n].location.is_ok());
                     let next = (i + 1..r.len()).find(|&n| r[n].location.is_ok());
@@ -530,6 +533,15 @@ fn Reader(
                         Some(format!("Stop {} of {}", i + 1, r.len())),
                         prev,
                         next,
+                        navigate,
+                    )
+                } else if findings {
+                    (
+                        group,
+                        None,
+                        Some(format!("{} findings", r.len())),
+                        None,
+                        first,
                         navigate,
                     )
                 } else {
@@ -569,6 +581,9 @@ fn Reader(
             aside {onkeydown:keep_native_space,
                 small {"PULL REQUEST"} h3 {"{title}"} p {"{pr} · {files.len()} changed files"}
                 button {onclick:move |_|{active.set(None);current_stop.set(None);guided_line.set(None);focus_reader();},"PR description"}
+                if findings {
+                    {guided_panel}
+                } else {
                 input {id:"file-search",r#type:"search",aria_label:"Search files",placeholder:"Search files by path  /",value:"{query}",
                     oninput:move |e|{query.set(e.value());search_limit.set(FILE_BATCH)},
                     onkeydown:move |e:KeyboardEvent|{
@@ -662,6 +677,7 @@ fn Reader(
                     }
                 }
                 }
+            }
             }
             article {class:if reading_source() {"reader reading-source"}else{"reader"},
                 div {class:"reader-top",

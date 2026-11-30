@@ -4,6 +4,21 @@ use std::{fs, os::unix::fs::PermissionsExt};
 const PR: &str = "demo/service/pull/1";
 
 #[test]
+fn only_bug_hunter_accepts_no_findings() {
+    for mode in [ReviewMode::BugHunter, ReviewMode::Flow, ReviewMode::Custom] {
+        let plan = Plan {
+            pr: PR.into(),
+            head: "rev".into(),
+            stops: vec![],
+        };
+        assert_eq!(
+            locate(plan, PR, "rev", &[], mode).is_ok(),
+            mode == ReviewMode::BugHunter
+        );
+    }
+}
+
+#[test]
 #[ignore = "uses model quota; set FERRISCOPE_TEST_ACP to an authenticated local adapter"]
 fn real_acp_synthetic_walkthrough() {
     let exe = std::env::var("FERRISCOPE_TEST_ACP").unwrap();
@@ -18,7 +33,7 @@ fn real_acp_synthetic_walkthrough() {
     let head = "1234567890abcdef1234567890abcdef12345678";
     let text = format!(
         "{}\nReturn only a JSON object matching this schema, without Markdown: {SCHEMA}",
-        prompt(PR, head, FLOW, false)
+        prompt(PR, head, FLOW, false, ReviewMode::Flow)
     );
     let (_tx, rx) = tokio::sync::oneshot::channel();
     let plan = tokio::runtime::Builder::new_current_thread()
@@ -34,7 +49,7 @@ fn real_acp_synthetic_walkthrough() {
             |_| {},
         ))
         .unwrap();
-    let stops = locate(plan, PR, head, &files).unwrap();
+    let stops = locate(plan, PR, head, &files, ReviewMode::Flow).unwrap();
     for stop in &stops {
         assert!(stop.location.is_ok());
         println!("{} {} {}", stop.stop.path, stop.stop.side, stop.stop.line);
@@ -124,7 +139,7 @@ fn acp_without_codex() {
                     let actual = plan.err().expect("expected error");
                     assert!(actual.contains(expected), "{mode}: {actual}");
                 } else {
-                    let stops = locate(plan.unwrap(), PR, "rev", &files).unwrap();
+                    let stops = locate(plan.unwrap(), PR, "rev", &files, ReviewMode::Flow).unwrap();
                     assert_eq!(
                         [stops[0].location, stops[1].location],
                         [Ok((0, 1)), Ok((1, 1))]
@@ -170,11 +185,17 @@ EOF"#,
         {"filename":"test.ts","sha":"2","status":"added","patch":"@@ -0,0 +2 @@\n+assert()"}
     ])).unwrap();
     futures_lite::future::block_on(async {
-        let text = prompt(PR, &head, "Explain the fallback behavior", true);
+        let text = prompt(
+            PR,
+            &head,
+            "Explain the fallback behavior",
+            true,
+            ReviewMode::Custom,
+        );
         let plan = run(exe.as_os_str(), Some(&root), &text, &files, |_| {})
             .await
             .unwrap();
-        let route = locate(plan, PR, &head, &files).unwrap();
+        let route = locate(plan, PR, &head, &files, ReviewMode::Custom).unwrap();
         assert_eq!(
             route.iter().map(|s| s.location).collect::<Vec<_>>(),
             [
@@ -187,7 +208,7 @@ EOF"#,
         let plan = run(exe.as_os_str(), Some(&root), &text, &files, |_| {})
             .await
             .unwrap();
-        assert!(locate(plan, PR, "changed", &files).is_err());
+        assert!(locate(plan, PR, "changed", &files, ReviewMode::Custom).is_err());
         let fail = executable(tools.path(), "exit 17");
         assert!(
             run(fail.as_os_str(), Some(&root), &text, &files, |_| {})
@@ -230,7 +251,7 @@ if printf '%s' "$input" | grep -F '+export const fallback'; then exit 13; fi
 echo '{"pr":"demo/service/pull/1","head":"rev","stops":[{"path":"service.ts","side":"RIGHT","line":1,"why":"Defines the fallback."}]}' > "$2"
 "#,
     );
-    let text = prompt(PR, "rev", FLOW, false);
+    let text = prompt(PR, "rev", FLOW, false, ReviewMode::Flow);
     let mut counts = Vec::new();
     let plan = futures_lite::future::block_on(run(exe.as_os_str(), None, &text, &files, |n| {
         counts.push(n)
@@ -238,7 +259,7 @@ echo '{"pr":"demo/service/pull/1","head":"rev","stops":[{"path":"service.ts","si
     .unwrap();
     assert_eq!(counts, [1]);
     assert_eq!(
-        locate(plan, PR, "rev", &files).unwrap()[0].location,
+        locate(plan, PR, "rev", &files, ReviewMode::Flow).unwrap()[0].location,
         Ok((0, 1))
     );
 }
